@@ -62,7 +62,7 @@ def test_evaluate_averages_the_metrics_of_every_question() -> None:
     ]
     system.answers = {"p1 ¿?": system.answers["p1"], "p2 ¿?": system.answers["p2"]}
 
-    report = evaluate(system, golden, "lexico")  # type: ignore[arg-type]
+    report = evaluate(system, golden, "lexico")
 
     assert system.modes == ["lexico", "lexico"]
     assert report.recall == 1.0
@@ -76,7 +76,7 @@ def test_evaluate_rejects_expected_documents_that_are_not_indexed() -> None:
     golden = [GoldenItem(pregunta="p1 ¿?", documento_id_esperado="z.md")]
 
     with pytest.raises(CorpusError, match=r"z\.md"):
-        evaluate(StubSystem(answers={}), golden, "hibrido")  # type: ignore[arg-type]
+        evaluate(StubSystem(answers={}), golden, "hibrido")
 
 
 def test_an_invalid_golden_set_is_reported(tmp_path: Path) -> None:
@@ -104,10 +104,18 @@ def test_the_repository_golden_set_points_to_existing_documents() -> None:
     }
 
 
-def test_evaluate_script_reports_a_missing_pinecone_key(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+@pytest.mark.parametrize(
+    ("present", "missing"),
+    [("OPENAI_API_KEY", "PINECONE_API_KEY"), ("PINECONE_API_KEY", "OPENAI_API_KEY")],
+)
+def test_evaluate_script_names_the_missing_key(
+    present: str,
+    missing: str,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     monkeypatch.setitem(evaluate_script.HybridSettings.model_config, "env_file", None)
+    monkeypatch.setenv(present, "clave-de-prueba")
 
     assert evaluate_script.main([]) == 1
-    assert "PINECONE_API_KEY" in capsys.readouterr().out
+    assert f"Falta {missing}" in capsys.readouterr().out

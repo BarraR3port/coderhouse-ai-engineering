@@ -1,10 +1,8 @@
-from typing import Any
-
 from langchain_openai import OpenAIEmbeddings
 from pinecone import Pinecone
 from pydantic import SecretStr
 
-from hybrid_rag.infra import IndexConfigError, IndexInfo, PineconeNamespace, ensure_index
+from hybrid_rag.infra import IndexInfo, PineconeIndex, PineconeNamespace, ensure_index, open_index
 from hybrid_rag.settings import HybridSettings
 
 EMBEDDING_MAX_RETRIES = 4
@@ -32,19 +30,9 @@ def prepare_index(settings: HybridSettings, pc: Pinecone) -> IndexInfo:
     )
 
 
-def open_existing_index(settings: HybridSettings, pc: Pinecone) -> Any:
-    if settings.index_name not in pc.list_indexes().names():
-        raise IndexConfigError(
-            f"No existe el índice {settings.index_name}: corré primero `python ingest_pinecone.py`"
-        )
-    description = pc.describe_index(settings.index_name)
-    if description.dimension != settings.embedding_dimension:
-        raise IndexConfigError(
-            f"El índice {settings.index_name} tiene dimensión {description.dimension}, pero "
-            f"{settings.hybrid_embedding_model} genera vectores de {settings.embedding_dimension}"
-        )
-    return pc.Index(settings.index_name)
+def open_existing_index(settings: HybridSettings, pc: Pinecone) -> PineconeIndex:
+    return open_index(pc, name=settings.index_name, dimension=settings.embedding_dimension)
 
 
-def namespace_of(settings: HybridSettings, index: Any) -> PineconeNamespace:
+def namespace_of(settings: HybridSettings, index: PineconeIndex) -> PineconeNamespace:
     return PineconeNamespace(index, settings.pinecone_namespace)

@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import logging
 import time
 from collections.abc import Callable, Iterable, Iterator
@@ -32,10 +34,19 @@ class IndexConfigError(RuntimeError):
     pass
 
 
+class PineconeIndex(Protocol):
+    def list(self, *, namespace: str) -> Iterable[list[str]]: ...
+    def fetch(self, ids: list[str], namespace: str) -> Any: ...
+    def upsert(self, vectors: list[VectorRecord], **kwargs: Any) -> Any: ...
+    def delete(self, ids: list[str], namespace: str) -> Any: ...
+    def describe_index_stats(self) -> Any: ...
+
+
 class PineconeClient(Protocol):
     def list_indexes(self) -> Any: ...
     def describe_index(self, name: str) -> Any: ...
     def create_index(self, **kwargs: Any) -> Any: ...
+    def Index(self, name: str) -> PineconeIndex: ...
 
 
 @dataclass(frozen=True)
@@ -82,7 +93,22 @@ def ensure_index(
             metric=METRIC,
             spec=ServerlessSpec(cloud=cloud, region=region),
         )
-    description = wait_until_ready(pc, name, timeout=timeout, poll=poll, sleep=sleep)
+    check_index_matches(
+        name, wait_until_ready(pc, name, timeout=timeout, poll=poll, sleep=sleep), dimension
+    )
+    return IndexInfo(name=name, dimension=dimension, metric=METRIC, created=created)
+
+
+def open_index(pc: PineconeClient, *, name: str, dimension: int) -> PineconeIndex:
+    if name not in pc.list_indexes().names():
+        raise IndexConfigError(
+            f"No existe el índice {name}: corré primero `python ingest_pinecone.py`"
+        )
+    check_index_matches(name, pc.describe_index(name), dimension)
+    return pc.Index(name)
+
+
+def check_index_matches(name: str, description: Any, dimension: int) -> None:
     if description.dimension != dimension or description.metric != METRIC:
         raise IndexConfigError(
             f"El índice {name} existe con dimensión {description.dimension} y métrica "
@@ -90,7 +116,6 @@ def ensure_index(
             f"y métrica {METRIC}. Usá otro INDEX_NAME o borrá el índice desde la consola "
             "de Pinecone."
         )
-    return IndexInfo(name=name, dimension=dimension, metric=METRIC, created=created)
 
 
 def wait_until_ready(
@@ -119,7 +144,7 @@ def batched(items: Iterable[T], size: int) -> Iterator[list[T]]:
 
 
 class PineconeNamespace:
-    def __init__(self, index: Any, namespace: str) -> None:
+    def __init__(self, index: PineconeIndex, namespace: str) -> None:
         self.index = index
         self.namespace = namespace
 

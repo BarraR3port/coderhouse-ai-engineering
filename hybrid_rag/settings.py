@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Self
 
-from pydantic import Field, SecretStr, field_validator, model_validator
+from pydantic import Field, SecretStr, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from llm_client.errors import ConfigurationError
@@ -15,6 +15,14 @@ OPENAI_EMBEDDING_DIMENSIONS = {
 
 def from_project_root(path: Path) -> Path:
     return path if path.is_absolute() else PROJECT_ROOT / path
+
+
+def config_error_message(error: ValidationError) -> str:
+    problems = [
+        f"- {'.'.join(str(part) for part in problem['loc']) or 'configuración'}: {problem['msg']}"
+        for problem in error.errors(include_input=False, include_url=False)
+    ]
+    return "Configuración inválida en el .env:\n" + "\n".join(problems)
 
 
 class HybridSettings(BaseSettings):

@@ -67,7 +67,7 @@ El `.env` se lee siempre desde la raíz del proyecto, sin importar desde qué ca
 ### Tests
 
 ```bash
-uv run pytest           # 234 tests, sin red ni API keys
+uv run pytest           # 243 tests, sin red ni API keys
 uv run ruff check .
 ```
 
@@ -77,11 +77,11 @@ Salida en Python 3.11, la versión del entorno de corrección (`.python-version`
 $ uv run python --version
 Python 3.11.15
 $ uv run pytest -q
-........................................................................ [ 30%]
-........................................................................ [ 61%]
-........................................................................ [ 92%]
-..................                                                       [100%]
-234 passed, 1 warning in 19.39s
+........................................................................ [ 29%]
+........................................................................ [ 59%]
+........................................................................ [ 88%]
+...........................                                              [100%]
+243 passed, 1 warning in 19.57s
 ```
 
 Con pip, después de `pip install -r requirements-dev.txt`: `pytest` y `ruff check .`.
@@ -721,9 +721,13 @@ porque volvería a fallar igual. Los embeddings usan los reintentos del cliente 
 guarda los códigos compuestos enteros y por partes: `DB-REPLICA-LAG` encuentra tanto la consulta
 exacta como "réplica".
 
-**Credenciales.** `PINECONE_API_KEY` y `OPENAI_API_KEY` se leen del `.env` como `SecretStr` y no
-aparecen en `repr` ni en los errores (`test_keys_are_hidden_when_printed`). Si falta alguna, los
-scripts terminan con un mensaje que dice cuál, antes de llamar a cualquier API.
+**Credenciales.** `PINECONE_API_KEY` y `OPENAI_API_KEY` se leen del `.env` como `SecretStr`, así
+que no aparecen en `repr` (`test_keys_are_hidden_when_printed`). Un error de configuración muestra
+qué variable está mal pero no los valores leídos (`test_a_config_error_never_echoes_the_values_it_read`).
+Si falta alguna key, los scripts terminan con un mensaje que dice cuál. La de OpenAI se controla
+antes de la primera llamada a Pinecone, así una ingesta sin ella no llega a crear el índice
+(`test_ingest_stops_on_a_missing_openai_key_before_touching_pinecone`). El `.gitignore` excluye
+`.env` y cualquier `.env.*` salvo `.env.example`.
 
 **Pre-entrega 3 intacta.** Los 8 documentos nuevos están en `data/ampliado/` porque la Pre-entrega
 3 lee solo el primer nivel de `data/`. Con los 12 documentos, su umbral de relevancia (0,45),
@@ -733,14 +737,22 @@ su salida de ejemplo no cambia.
 `langchain-community`, de donde sale `BM25Retriever`, avisa que dejará de mantenerse. La consigna
 pide ese recuperador, así que se usa, y el aviso queda visible en los tests en lugar de silenciarlo.
 
+**Límite de escala de BM25.** La parte vectorial escala con Pinecone, pero `BM25Retriever` arma su
+índice en memoria con todos los fragmentos del namespace, que se traen de Pinecone cada vez que se
+construye un `RAGSystem`. Con 48 fragmentos es instantáneo; con cientos de miles no entraría en
+memoria. A esa escala, la parte léxica se movería al propio Pinecone con vectores dispersos
+(sparse) en un índice híbrido, y la fusión la haría la consulta en lugar de `EnsembleRetriever`.
+
 ### Pruebas
 
-`tests/test_hybrid_*.py` (68 tests) corren sin red. Usan un Pinecone falso que pagina IDs, cuenta
+`tests/test_hybrid_*.py` (77 tests) corren sin red. Usan un Pinecone falso que pagina IDs, cuenta
 lotes y puede fallar a pedido, y un `InMemoryVectorStore` con embeddings de palabras clave en el
 lugar de Pinecone. Cubren:
 
 - la creación del índice serverless, la espera hasta que está listo, y el rechazo de un índice
-  existente con otra dimensión o métrica;
+  con otra dimensión o métrica, tanto al crearlo como al abrirlo para consultar;
+- `RAGSystem.from_settings`: el `PineconeVectorStore` con su namespace y `text_key`, y el corpus
+  de BM25 traído del índice;
 - los lotes de 100, el reintento de un error 503 y que un 400 no se reintenta;
 - la metadata de cada fragmento, el catálogo obligatorio y los nombres de archivo repetidos;
 - la ingesta incremental: la primera sube todo, la segunda no vectoriza nada, un cambio

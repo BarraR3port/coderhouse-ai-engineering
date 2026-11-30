@@ -20,6 +20,9 @@ logger = logging.getLogger(__name__)
 
 TEXT_KEY = "text"
 HASH_KEY = "hash"
+CHUNK_ID_KEY = "chunk_id"
+SOURCE_KEY = "fuente"
+CATEGORY_KEY = "categoria"
 INTEGER_KEYS = ("fragmento", "tokens")
 
 TokenCounter = Callable[[str], int]

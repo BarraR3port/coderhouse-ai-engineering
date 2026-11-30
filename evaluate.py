@@ -16,6 +16,7 @@ from hybrid_rag import (
     load_golden_set,
 )
 from hybrid_rag.evaluation import format_details, format_report
+from hybrid_rag.settings import config_error_message
 from llm_client import ConfigurationError
 
 
@@ -37,7 +38,7 @@ def main(argv: list[str]) -> int:
         system = RAGSystem.from_settings(settings)
         reports = [evaluate(system, golden, modo) for modo in SEARCH_MODES]
     except ValidationError as error:
-        print(f"Configuración inválida en el .env:\n{error}")
+        print(config_error_message(error))
         return 2
     except (
         ConfigurationError,

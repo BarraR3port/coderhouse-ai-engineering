@@ -6,6 +6,7 @@ from pydantic import ValidationError
 
 from hybrid_rag import HybridSettings, IndexConfigError
 from hybrid_rag.clients import pinecone_client, prepare_index
+from hybrid_rag.settings import config_error_message
 from llm_client import ConfigurationError
 
 
@@ -14,7 +15,7 @@ def main() -> int:
         settings = HybridSettings()
         info = prepare_index(settings, pinecone_client(settings))
     except ValidationError as error:
-        print(f"Configuración inválida en el .env:\n{error}")
+        print(config_error_message(error))
         return 2
     except (ConfigurationError, IndexConfigError, PineconeException) as error:
         print(error)

@@ -9,18 +9,17 @@ from langchain_core.vectorstores import VectorStore
 from langchain_pinecone import PineconeVectorStore
 
 from hybrid_rag.clients import namespace_of, open_existing_index, openai_embeddings, pinecone_client
-from hybrid_rag.ingest import TEXT_KEY, CorpusError, stored_chunks
+from hybrid_rag.ingest import CATEGORY_KEY, CHUNK_ID_KEY, TEXT_KEY, CorpusError, stored_chunks
 from hybrid_rag.lexical import bm25_tokens
 from hybrid_rag.settings import HybridSettings
 
 SearchMode = Literal["hibrido", "semantico", "lexico"]
 SEARCH_MODES: tuple[SearchMode, ...] = ("hibrido", "semantico", "lexico")
 CategoryFilter = Callable[[str], Any]
-ID_KEY = "chunk_id"
 
 
 def pinecone_category_filter(categoria: str) -> dict[str, dict[str, str]]:
-    return {"categoria": {"$eq": categoria}}
+    return {CATEGORY_KEY: {"$eq": categoria}}
 
 
 class RAGSystem:
@@ -50,10 +49,11 @@ class RAGSystem:
 
     @classmethod
     def from_settings(cls, settings: HybridSettings) -> "RAGSystem":
+        embeddings = openai_embeddings(settings)
         index = open_existing_index(settings, pinecone_client(settings))
         store = PineconeVectorStore(
             index=index,
-            embedding=openai_embeddings(settings),
+            embedding=embeddings,
             namespace=settings.pinecone_namespace,
             text_key=TEXT_KEY,
         )
@@ -67,7 +67,7 @@ class RAGSystem:
 
     @property
     def categorias(self) -> list[str]:
-        return sorted({str(doc.metadata.get("categoria")) for doc in self.corpus})
+        return sorted({str(doc.metadata.get(CATEGORY_KEY)) for doc in self.corpus})
 
     def retrieve(
         self, query: str, *, categoria: str | None = None, modo: SearchMode = "hibrido"
@@ -91,7 +91,7 @@ class RAGSystem:
         return EnsembleRetriever(
             retrievers=[self.semantic_retriever(categoria), self.lexical_retriever(categoria)],
             weights=[self.semantic_weight, 1.0 - self.semantic_weight],
-            id_key=ID_KEY,
+            id_key=CHUNK_ID_KEY,
         )
 
     def semantic_retriever(self, categoria: str | None) -> BaseRetriever:
@@ -105,7 +105,7 @@ class RAGSystem:
             documents = [
                 doc
                 for doc in self.corpus
-                if categoria is None or doc.metadata.get("categoria") == categoria
+                if categoria is None or doc.metadata.get(CATEGORY_KEY) == categoria
             ]
             self._lexical[categoria] = BM25Retriever.from_documents(
                 documents, k=self.fetch_k, preprocess_func=bm25_tokens

@@ -2,11 +2,13 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 from statistics import fmean
+from typing import Protocol
 
+from langchain_core.documents import Document
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
-from hybrid_rag.ingest import CorpusError
-from hybrid_rag.system import RAGSystem, SearchMode
+from hybrid_rag.ingest import SOURCE_KEY, CorpusError
+from hybrid_rag.system import SearchMode
 
 
 class GoldenItem(BaseModel):
@@ -17,6 +19,13 @@ class GoldenItem(BaseModel):
 
 
 GOLDEN_SET = TypeAdapter(list[GoldenItem])
+
+
+class Retriever(Protocol):
+    top_k: int
+    corpus: list[Document]
+
+    def retrieve(self, query: str, *, modo: SearchMode) -> list[Document]: ...
 
 
 @dataclass(frozen=True)
@@ -80,15 +89,17 @@ def reciprocal_rank(fuentes: list[str], esperado: str) -> float:
     return 0.0
 
 
-def evaluate(system: RAGSystem, golden: list[GoldenItem], modo: SearchMode) -> ModeReport:
+def evaluate(system: Retriever, golden: list[GoldenItem], modo: SearchMode) -> ModeReport:
     k = system.top_k
-    chunks_per_source = Counter(str(doc.metadata["fuente"]) for doc in system.corpus)
+    chunks_per_source = Counter(str(doc.metadata[SOURCE_KEY]) for doc in system.corpus)
     unknown = sorted({item.documento_id_esperado for item in golden} - chunks_per_source.keys())
     if unknown:
         raise CorpusError(f"El golden set espera documentos que no están indexados: {unknown}")
     resultados = []
     for item in golden:
-        fuentes = [str(doc.metadata["fuente"]) for doc in system.retrieve(item.pregunta, modo=modo)]
+        fuentes = [
+            str(doc.metadata[SOURCE_KEY]) for doc in system.retrieve(item.pregunta, modo=modo)
+        ]
         esperado = item.documento_id_esperado
         resultados.append(
             QuestionResult(

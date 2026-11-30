@@ -79,6 +79,9 @@ class FakeIndex:
     upsert_batches: list[int] = field(default_factory=list)
     fetch_batches: list[int] = field(default_factory=list)
     failures_before_upsert: list[Exception] = field(default_factory=list)
+    config: Any = field(
+        default_factory=lambda: SimpleNamespace(host="fake.pinecone.io", api_key="pc-test")
+    )
 
     def list(self, namespace: str):
         self.namespace_seen.add(namespace)
@@ -120,6 +123,12 @@ class FakePinecone:
     ready_after: int = 0
     created: list[dict[str, Any]] = field(default_factory=list)
     describe_calls: int = 0
+    index: FakeIndex = field(default_factory=FakeIndex)
+    opened: list[str] = field(default_factory=list)
+
+    def Index(self, name: str) -> FakeIndex:
+        self.opened.append(name)
+        return self.index
 
     def list_indexes(self) -> Any:
         return SimpleNamespace(names=lambda: list(self.existing))

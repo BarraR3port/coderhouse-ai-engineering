@@ -7,6 +7,7 @@ from pinecone.exceptions import PineconeException
 from pydantic import ValidationError
 
 from hybrid_rag import SEARCH_MODES, CorpusError, HybridSettings, IndexConfigError, RAGSystem
+from hybrid_rag.settings import config_error_message
 from llm_client import ConfigurationError
 
 
@@ -26,7 +27,7 @@ def main(argv: list[str]) -> int:
         system = RAGSystem.from_settings(HybridSettings())
         documentos = system.retrieve(args.consulta, categoria=args.categoria, modo=args.modo)
     except ValidationError as error:
-        print(f"Configuración inválida en el .env:\n{error}")
+        print(config_error_message(error))
         return 2
     except (
         ValueError,

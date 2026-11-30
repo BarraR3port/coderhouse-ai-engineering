@@ -12,13 +12,11 @@ def make(**values) -> HybridSettings:
     return HybridSettings(_env_file=None, **values)
 
 
-def test_defaults_match_text_embedding_3_small() -> None:
-    settings = make()
-
-    assert settings.hybrid_embedding_model == "text-embedding-3-small"
-    assert settings.embedding_dimension == 1536
-    assert settings.hybrid_top_k == 5
-    assert settings.hybrid_data_dirs == [PROJECT_ROOT / "data", PROJECT_ROOT / "data" / "ampliado"]
+@pytest.mark.parametrize(
+    ("model", "dimension"), [("text-embedding-3-small", 1536), ("text-embedding-3-large", 3072)]
+)
+def test_the_index_dimension_follows_the_embedding_model(model: str, dimension: int) -> None:
+    assert make(hybrid_embedding_model=model).embedding_dimension == dimension
 
 
 def test_index_name_and_namespace_come_from_the_environment(

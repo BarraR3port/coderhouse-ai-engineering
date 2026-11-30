@@ -16,6 +16,8 @@ from hybrid_rag import (
     token_counter,
 )
 from hybrid_rag.clients import namespace_of, openai_embeddings, pinecone_client, prepare_index
+from hybrid_rag.infra import PineconeNamespace
+from hybrid_rag.settings import config_error_message
 from llm_client import ConfigurationError
 
 STATS_TIMEOUT_SECONDS = 60
@@ -26,16 +28,15 @@ def main() -> int:
     try:
         settings = HybridSettings()
     except ValidationError as error:
-        print(f"Configuración inválida en el .env:\n{error}")
+        print(config_error_message(error))
         return 2
     try:
         chunks = build_chunks(settings, token_counter(settings.hybrid_embedding_model))
+        embeddings = openai_embeddings(settings)
         pc = pinecone_client(settings)
         info = prepare_index(settings, pc)
         namespace = namespace_of(settings, pc.Index(info.name))
-        report = sync_namespace(
-            namespace, chunks, openai_embeddings(settings), dimension=info.dimension
-        )
+        report = sync_namespace(namespace, chunks, embeddings, dimension=info.dimension)
     except (
         ConfigurationError,
         CorpusError,
@@ -54,7 +55,7 @@ def main() -> int:
     return 0
 
 
-def wait_for_count(namespace, expected: int) -> int:
+def wait_for_count(namespace: PineconeNamespace, expected: int) -> int:
     # describe_index_stats is eventually consistent: right after an upsert it can lag behind.
     deadline = time.monotonic() + STATS_TIMEOUT_SECONDS
     count = namespace.vector_count()

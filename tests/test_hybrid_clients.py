@@ -8,7 +8,13 @@ from hybrid_rag import IndexConfigError, RAGSystem
 from hybrid_rag.clients import open_existing_index
 from hybrid_rag.ingest import TEXT_KEY
 from hybrid_rag.settings import HybridSettings, config_error_message
-from tests.hybrid_fakes import FakeIndex, FakePinecone, hybrid_settings, write_corpus
+from tests.hybrid_fakes import (
+    FakeIndex,
+    FakePinecone,
+    hybrid_settings,
+    no_pinecone,
+    write_corpus,
+)
 from tests.rag_fakes import KeywordEmbeddings
 
 
@@ -78,9 +84,6 @@ def test_ingest_stops_on_a_missing_openai_key_before_touching_pinecone(
     write_corpus(tmp_path / "data")
     settings = hybrid_settings(tmp_path, openai_api_key="")
     monkeypatch.setattr(ingest_pinecone, "HybridSettings", lambda: settings)
-
-    def no_pinecone(_: HybridSettings) -> None:
-        raise AssertionError("se llamó a Pinecone sin key de OpenAI")
 
     monkeypatch.setattr(ingest_pinecone, "pinecone_client", no_pinecone)
 

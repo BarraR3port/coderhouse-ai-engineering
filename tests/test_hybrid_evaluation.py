@@ -16,7 +16,7 @@ from hybrid_rag import (
     reciprocal_rank,
 )
 from hybrid_rag.evaluation import format_report
-from tests.hybrid_fakes import chunk
+from tests.hybrid_fakes import chunk, no_pinecone
 
 REPO = Path(__file__).resolve().parent.parent
 
@@ -102,10 +102,6 @@ def test_the_repository_golden_set_points_to_existing_documents() -> None:
     assert {item.documento_id_esperado for item in golden} <= {
         path.name for path in (REPO / "data").rglob("*.md")
     }
-
-
-def no_pinecone(*_: object) -> None:
-    raise AssertionError("se llamó a Pinecone")
 
 
 @pytest.mark.parametrize(

@@ -67,6 +67,10 @@ def hybrid_settings(tmp_path: Path, **overrides: Any) -> HybridSettings:
     return HybridSettings(_env_file=None, **(values | overrides))
 
 
+def no_pinecone(*_: object) -> None:
+    raise AssertionError("se llamó a Pinecone")
+
+
 def word_count(text: str) -> int:
     return len(text.split())
 

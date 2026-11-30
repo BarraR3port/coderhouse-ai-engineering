@@ -104,11 +104,15 @@ def test_the_repository_golden_set_points_to_existing_documents() -> None:
     }
 
 
+def no_pinecone(*_: object) -> None:
+    raise AssertionError("se llamó a Pinecone")
+
+
 @pytest.mark.parametrize(
     ("present", "missing"),
     [("OPENAI_API_KEY", "PINECONE_API_KEY"), ("PINECONE_API_KEY", "OPENAI_API_KEY")],
 )
-def test_evaluate_script_names_the_missing_key(
+def test_evaluate_script_names_the_missing_key_before_calling_pinecone(
     present: str,
     missing: str,
     monkeypatch: pytest.MonkeyPatch,
@@ -116,6 +120,7 @@ def test_evaluate_script_names_the_missing_key(
 ) -> None:
     monkeypatch.setitem(evaluate_script.HybridSettings.model_config, "env_file", None)
     monkeypatch.setenv(present, "clave-de-prueba")
+    monkeypatch.setattr("hybrid_rag.system.open_existing_index", no_pinecone)
 
     assert evaluate_script.main([]) == 1
     assert f"Falta {missing}" in capsys.readouterr().out

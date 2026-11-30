@@ -1,7 +1,7 @@
 from pathlib import Path
 
 import pytest
-from langchain_pinecone import PineconeVectorStore
+from pydantic import ValidationError
 
 import ingest_pinecone
 from hybrid_rag import IndexConfigError, RAGSystem
@@ -61,10 +61,13 @@ def test_from_settings_wires_pinecone_and_loads_the_bm25_corpus_from_the_index(
 
     system = RAGSystem.from_settings(settings)
 
-    assert isinstance(system.vector_store, PineconeVectorStore)
-    assert system.vector_store._namespace == "staging"
-    assert system.vector_store._text_key == TEXT_KEY
+    [hit] = system.retrieve("¿Qué TTL lleva una clave?", modo="semantico")
+
     assert [doc.page_content for doc in system.corpus] == ["Toda clave debe tener un TTL."]
+    assert hit.page_content == "Toda clave debe tener un TTL."
+    assert TEXT_KEY not in hit.metadata
+    [query] = index.queries
+    assert (query["namespace"], query["top_k"]) == ("staging", 4)
     assert index.namespace_seen == {"staging"}
     assert (system.top_k, system.fetch_k, system.semantic_weight) == (3, 4, 0.3)
 
@@ -85,15 +88,18 @@ def test_ingest_stops_on_a_missing_openai_key_before_touching_pinecone(
     assert "Falta OPENAI_API_KEY" in capsys.readouterr().out
 
 
-def test_a_config_error_never_echoes_the_values_it_read() -> None:
-    with pytest.raises(Exception) as caught:
-        HybridSettings(
-            _env_file=None,
-            pinecone_api_key="pcsk_clave_super_secreta",
-            hybrid_chunk_size=100,
-            hybrid_chunk_overlap=900,
-        )
+@pytest.mark.parametrize(
+    "values",
+    [
+        {"index_name": "pcsk_SECRETO"},
+        {"pinecone_api_key": "pcsk_SECRETO", "hybrid_chunk_size": 100, "hybrid_chunk_overlap": 900},
+    ],
+)
+def test_a_config_error_never_echoes_the_values_it_read(values: dict[str, object]) -> None:
+    with pytest.raises(ValidationError) as caught:
+        HybridSettings(_env_file=None, **values)
 
     message = config_error_message(caught.value)
-    assert "HYBRID_CHUNK_OVERLAP" in message
-    assert "pcsk" not in message
+    assert message.startswith("Configuración inválida")
+    assert "SECRETO" not in message
+    assert "input_value" not in message

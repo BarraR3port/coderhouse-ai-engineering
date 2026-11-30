@@ -79,6 +79,7 @@ class FakeIndex:
     upsert_batches: list[int] = field(default_factory=list)
     fetch_batches: list[int] = field(default_factory=list)
     failures_before_upsert: list[Exception] = field(default_factory=list)
+    queries: list[dict[str, Any]] = field(default_factory=list)
     config: Any = field(
         default_factory=lambda: SimpleNamespace(host="fake.pinecone.io", api_key="pc-test")
     )
@@ -112,6 +113,15 @@ class FakeIndex:
         self.namespace_seen.add(namespace)
         for vector_id in ids:
             self.vectors.pop(vector_id, None)
+
+    def query(self, **kwargs: Any) -> dict[str, Any]:
+        self.queries.append(kwargs)
+        return {
+            "matches": [
+                {"id": vector_id, "score": 0.9, "metadata": dict(metadata)}
+                for vector_id, (_, metadata) in sorted(self.vectors.items())[: kwargs["top_k"]]
+            ]
+        }
 
     def describe_index_stats(self) -> Any:
         return SimpleNamespace(namespaces={"ns": SimpleNamespace(vector_count=len(self.vectors))})

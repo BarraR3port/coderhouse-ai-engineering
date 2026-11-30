@@ -21,7 +21,7 @@ class GoldenItem(BaseModel):
 GOLDEN_SET = TypeAdapter(list[GoldenItem])
 
 
-class Retriever(Protocol):
+class EvaluatedSystem(Protocol):
     top_k: int
     corpus: list[Document]
 
@@ -89,7 +89,7 @@ def reciprocal_rank(fuentes: list[str], esperado: str) -> float:
     return 0.0
 
 
-def evaluate(system: Retriever, golden: list[GoldenItem], modo: SearchMode) -> ModeReport:
+def evaluate(system: EvaluatedSystem, golden: list[GoldenItem], modo: SearchMode) -> ModeReport:
     k = system.top_k
     chunks_per_source = Counter(str(doc.metadata[SOURCE_KEY]) for doc in system.corpus)
     unknown = sorted({item.documento_id_esperado for item in golden} - chunks_per_source.keys())

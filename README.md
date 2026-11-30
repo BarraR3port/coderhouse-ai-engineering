@@ -67,7 +67,7 @@ El `.env` se lee siempre desde la raíz del proyecto, sin importar desde qué ca
 ### Tests
 
 ```bash
-uv run pytest           # 243 tests, sin red ni API keys
+uv run pytest           # 244 tests, sin red ni API keys
 uv run ruff check .
 ```
 
@@ -80,8 +80,8 @@ $ uv run pytest -q
 ........................................................................ [ 29%]
 ........................................................................ [ 59%]
 ........................................................................ [ 88%]
-...........................                                              [100%]
-243 passed, 1 warning in 19.57s
+............................                                             [100%]
+244 passed, 1 warning in 19.90s
 ```
 
 Con pip, después de `pip install -r requirements-dev.txt`: `pytest` y `ruff check .`.
@@ -745,14 +745,14 @@ memoria. A esa escala, la parte léxica se movería al propio Pinecone con vecto
 
 ### Pruebas
 
-`tests/test_hybrid_*.py` (77 tests) corren sin red. Usan un Pinecone falso que pagina IDs, cuenta
+`tests/test_hybrid_*.py` (78 tests) corren sin red. Usan un Pinecone falso que pagina IDs, cuenta
 lotes y puede fallar a pedido, y un `InMemoryVectorStore` con embeddings de palabras clave en el
 lugar de Pinecone. Cubren:
 
 - la creación del índice serverless, la espera hasta que está listo, y el rechazo de un índice
   con otra dimensión o métrica, tanto al crearlo como al abrirlo para consultar;
-- `RAGSystem.from_settings`: el `PineconeVectorStore` con su namespace y `text_key`, y el corpus
-  de BM25 traído del índice;
+- `RAGSystem.from_settings`: que una búsqueda semántica consulta el namespace configurado y
+  devuelve el texto guardado en la metadata, y que el corpus de BM25 se trae del índice;
 - los lotes de 100, el reintento de un error 503 y que un 400 no se reintenta;
 - la metadata de cada fragmento, el catálogo obligatorio y los nombres de archivo repetidos;
 - la ingesta incremental: la primera sube todo, la segunda no vectoriza nada, un cambio

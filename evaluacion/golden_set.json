@@ -1,0 +1,20 @@
+[
+  {"pregunta": "¿Cuántos días se conservan los backups de las bases de datos?", "documento_id_esperado": "base-de-datos.md"},
+  {"pregunta": "¿Qué le pasa a un mensaje que falla cinco veces seguidas al procesarse?", "documento_id_esperado": "colas-y-eventos.md"},
+  {"pregunta": "¿Qué dispara la alerta CACHE-NO-TTL?", "documento_id_esperado": "cache.md"},
+  {"pregunta": "¿Cada cuánto se renuevan las claves de API de los proveedores externos?", "documento_id_esperado": "secretos.md"},
+  {"pregunta": "¿Qué código de salida devuelve la herramienta de línea de comandos cuando la plataforma tiene un error interno?", "documento_id_esperado": "cli.md"},
+  {"pregunta": "¿Durante cuánto tiempo sirve un enlace firmado para descargar un archivo?", "documento_id_esperado": "almacenamiento.md"},
+  {"pregunta": "Si mi equipo está por quedarse sin plata para infraestructura este mes, ¿quién se entera?", "documento_id_esperado": "costos.md"},
+  {"pregunta": "¿Qué pasa si no se puede renovar el certificado TLS de un dominio público?", "documento_id_esperado": "redes.md"},
+  {"pregunta": "¿Se puede desplegar a producción un viernes?", "documento_id_esperado": "despliegues.md"},
+  {"pregunta": "¿En cuánto tiempo tengo que confirmar una alerta de un incidente SEV2?", "documento_id_esperado": "incidentes.md"},
+  {"pregunta": "SECRET-DETECTED", "documento_id_esperado": "secretos.md"},
+  {"pregunta": "¿Para qué sirve nimbus queue redrive?", "documento_id_esperado": "colas-y-eventos.md"},
+  {"pregunta": "lock_timeout del usuario migrator", "documento_id_esperado": "base-de-datos.md"},
+  {"pregunta": "¿Qué indica el error 403 SignatureExpired?", "documento_id_esperado": "almacenamiento.md"},
+  {"pregunta": "¿Cómo evito cobrar dos veces lo mismo si un aviso me llega repetido?", "documento_id_esperado": "colas-y-eventos.md"},
+  {"pregunta": "¿Cuánto tarda en volver atrás una versión nueva que salió con problemas?", "documento_id_esperado": "despliegues.md"},
+  {"pregunta": "¿Qué ocurre con los ambientes de prueba que quedaron abandonados?", "documento_id_esperado": "costos.md"},
+  {"pregunta": "Mi servicio necesita llamar a un sitio externo en internet, ¿qué tengo que pedir?", "documento_id_esperado": "redes.md"}
+]

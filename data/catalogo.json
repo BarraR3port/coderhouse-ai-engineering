@@ -1,0 +1,14 @@
+{
+  "almacenamiento.md": {"categoria": "datos", "etiquetas": ["storage", "buckets", "s3"]},
+  "api-publica.md": {"categoria": "desarrollo", "etiquetas": ["api", "versionado", "rate-limiting"]},
+  "base-de-datos.md": {"categoria": "datos", "etiquetas": ["postgresql", "backups", "replicas"]},
+  "cache.md": {"categoria": "datos", "etiquetas": ["redis", "ttl", "invalidacion"]},
+  "cli.md": {"categoria": "desarrollo", "etiquetas": ["cli", "herramientas"]},
+  "colas-y-eventos.md": {"categoria": "datos", "etiquetas": ["colas", "eventos", "dlq"]},
+  "costos.md": {"categoria": "finanzas", "etiquetas": ["presupuesto", "etiquetado"]},
+  "despliegues.md": {"categoria": "operaciones", "etiquetas": ["despliegues", "rollback", "feature-flags"]},
+  "incidentes.md": {"categoria": "operaciones", "etiquetas": ["incidentes", "guardias", "post-mortem"]},
+  "observabilidad.md": {"categoria": "operaciones", "etiquetas": ["logs", "metricas", "alertas"]},
+  "redes.md": {"categoria": "seguridad", "etiquetas": ["dns", "tls", "firewall"]},
+  "secretos.md": {"categoria": "seguridad", "etiquetas": ["vault", "rotacion", "cifrado"]}
+}

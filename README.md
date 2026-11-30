@@ -7,9 +7,11 @@ Pre-entregas del curso **AI Engineering (Coderhouse)**, en Python 3.11+.
 | [1 · Cliente de LLM robusto y asíncrono](#pre-entrega-1-cliente-de-llm-robusto-y-asíncrono) | Una interfaz asíncrona común para OpenAI y Anthropic, con streaming y errores controlados | `llm_client/` | `main.py` |
 | [2 · Pipeline de procesamiento validado](#pre-entrega-2-pipeline-de-procesamiento-validado) | Una cadena LCEL que extrae tecnologías, criticidad y un resumen técnico de un texto, validados con Pydantic | `entity_pipeline/` | `run_pipeline.py` |
 | [3 · Sistema de recuperación semántica local (RAG)](#pre-entrega-3-sistema-de-recuperación-semántica-local-rag) | Un RAG que responde con la documentación de `data/`, cita sus fuentes y dice "No lo sé" si la respuesta no está | `rag/` | `ingest.py` y `run_rag.py` |
+| [4 · Sistema RAG escalable en la nube con Pinecone](#pre-entrega-4-sistema-rag-escalable-en-la-nube-con-pinecone) | Ingesta incremental a Pinecone Serverless con metadatos, recuperador híbrido BM25 + vectores y evaluación con Recall@5 y Precision@5 | `hybrid_rag/` | `init_index.py`, `ingest_pinecone.py`, `buscar.py` y `evaluate.py` |
 
 Cada pre-entrega reutiliza piezas de las anteriores: la configuración (`Settings`) y la
-clasificación de errores de la 1, y el armado del modelo y los logs de la 2.
+clasificación de errores de la 1, el armado del modelo y los logs de la 2, y la carga y el
+chunking de documentos de la 3.
 
 ## Instalación
 
@@ -49,6 +51,15 @@ pip install -r requirements-dev.txt    # además, pytest y ruff para correr los 
 | `RAG_CHUNK_SIZE` / `RAG_CHUNK_OVERLAP` | `120` / `20` | en tokens del modelo de embeddings, que lee hasta 128; el solapamiento tiene que ser menor que el tamaño |
 | `RAG_TOP_K` | `4` | entre 3 y 5 fragmentos por pregunta |
 | `RAG_MIN_RELEVANCE` | `0.45` | similitud coseno mínima, entre 0 y 1, para pasarle un fragmento al LLM |
+| `PINECONE_API_KEY` | vacía | `SecretStr`; obligatoria para la Pre-entrega 4 |
+| `INDEX_NAME` | `nimbus-docs` | minúsculas, números y guiones, hasta 45 caracteres (reglas de Pinecone) |
+| `PINECONE_NAMESPACE` | `docs-nimbus` | namespace del índice donde vive este corpus |
+| `PINECONE_CLOUD` / `PINECONE_REGION` | `aws` / `us-east-1` | dónde se crea el índice serverless |
+| `HYBRID_DATA_DIRS` | `["data", "data/ampliado"]` | lista JSON de carpetas a indexar en Pinecone |
+| `HYBRID_EMBEDDING_MODEL` | `text-embedding-3-small` | `text-embedding-3-small` (1536 dimensiones) o `text-embedding-3-large` (3072); usa `OPENAI_API_KEY` |
+| `HYBRID_CHUNK_SIZE` / `HYBRID_CHUNK_OVERLAP` | `500` / `50` | en tokens de `tiktoken` del modelo de embeddings |
+| `HYBRID_TOP_K` / `HYBRID_FETCH_K` | `5` / `10` | fragmentos que devuelve el sistema / candidatos que aporta cada buscador antes de fusionar |
+| `HYBRID_SEMANTIC_WEIGHT` | `0.5` | peso de la búsqueda vectorial en la fusión; BM25 recibe el resto |
 
 Un valor fuera de rango corta el arranque con un mensaje claro, antes de llamar a cualquier API.
 El `.env` se lee siempre desde la raíz del proyecto, sin importar desde qué carpeta se ejecute.
@@ -56,7 +67,7 @@ El `.env` se lee siempre desde la raíz del proyecto, sin importar desde qué ca
 ### Tests
 
 ```bash
-uv run pytest           # 166 tests, sin red ni API keys
+uv run pytest           # 234 tests, sin red ni API keys
 uv run ruff check .
 ```
 
@@ -66,10 +77,11 @@ Salida en Python 3.11, la versión del entorno de corrección (`.python-version`
 $ uv run python --version
 Python 3.11.15
 $ uv run pytest -q
-........................................................................ [ 43%]
-........................................................................ [ 86%]
-......................                                                   [100%]
-166 passed in 19.77s
+........................................................................ [ 30%]
+........................................................................ [ 61%]
+........................................................................ [ 92%]
+..................                                                       [100%]
+234 passed, 1 warning in 19.39s
 ```
 
 Con pip, después de `pip install -r requirements-dev.txt`: `pytest` y `ruff check .`.
@@ -103,8 +115,23 @@ rag/                        # Pre-entrega 3
 ├── schemas.py              # contrato Pydantic: SolicitudRAG, RespuestaDelModelo, RespuestaRAG, Fuente
 └── chain.py                # cadena LCEL asíncrona y get_rag_response
 data/                       # dataset de la Pre-entrega 3: 4 documentos .md
+├── ampliado/               # 8 documentos más que suma la Pre-entrega 4
+└── catalogo.json           # categoría y etiquetas de cada documento (metadatos de la 4)
 ingest.py                   # script de la Pre-entrega 3: indexa data/ en ./vectorstore
 run_rag.py                  # script de la Pre-entrega 3: responde preguntas con RAG
+hybrid_rag/                 # Pre-entrega 4
+├── settings.py             # HybridSettings: Pinecone, embeddings, chunking, top_k y pesos
+├── infra.py                # ensure_index (serverless) y PineconeNamespace (lotes y reintentos)
+├── clients.py              # clientes de Pinecone y de embeddings de OpenAI
+├── ingest.py               # chunking con metadatos y sincronización incremental del namespace
+├── lexical.py              # tokenizador para BM25: minúsculas, sin tildes ni stopwords
+├── system.py               # RAGSystem: EnsembleRetriever (Pinecone + BM25), filtro por categoría
+└── evaluation.py           # Recall@k, Precision@k, MRR y reporte
+evaluacion/golden_set.json  # benchmark: 18 preguntas con su documento esperado
+init_index.py               # script de la Pre-entrega 4: crea o verifica el índice
+ingest_pinecone.py          # script de la Pre-entrega 4: sube data/ a Pinecone
+buscar.py                   # script de la Pre-entrega 4: búsqueda híbrida desde la consola
+evaluate.py                 # script de la Pre-entrega 4: métricas contra el golden set
 tests/
 ```
 
@@ -513,3 +540,216 @@ falso que solo responde por la vía asíncrona. Cubren:
 - los reintentos ante JSON inválido, citas inexistentes o un 429 del proveedor;
 - las validaciones de `SolicitudRAG` y `RespuestaRAG`;
 - una corrida contra la API de OpenAI simulada, con el request que sale.
+
+---
+
+## Pre-entrega 4: Sistema RAG escalable en la nube con Pinecone
+
+Lleva la recuperación de la Pre-entrega 3 a la nube y la mide. La documentación de Nimbus
+crece a 12 documentos técnicos (los 4 de `data/` más 8 de `data/ampliado/`: bases de datos,
+colas, caché, secretos, CLI, almacenamiento, costos y redes). Se fragmenta, se vectoriza con
+`text-embedding-3-small` y se sube a un índice **Pinecone Serverless** con metadatos.
+`RAGSystem` combina esa búsqueda vectorial con **BM25** en un `EnsembleRetriever`, y
+`evaluate.py` calcula **Recall@5** y **Precision@5** contra un golden set.
+
+```python
+from hybrid_rag import HybridSettings, RAGSystem
+
+system = RAGSystem.from_settings(HybridSettings())
+system.retrieve("¿Qué dispara la alerta CACHE-NO-TTL?")  # top-5 híbrido: list[Document]
+system.retrieve("¿Qué pasa si se llena la memoria?", categoria="datos")  # filtro por metadatos
+system.retrieve("SECRET-DETECTED", modo="lexico")  # también "semantico" o "hibrido"
+```
+
+### Cómo replicar el índice
+
+1. Creá una cuenta gratis en [pinecone.io](https://www.pinecone.io) y copiá la API key.
+2. Completá el `.env` (partiendo de `.env.example`): `PINECONE_API_KEY`, `OPENAI_API_KEY` (los
+   embeddings son de OpenAI) e `INDEX_NAME`. El resto tiene valores por defecto.
+3. Corré:
+
+```bash
+uv run init_index.py          # crea el índice serverless si no existe (aws/us-east-1, 1536, coseno)
+uv run ingest_pinecone.py     # fragmenta data/ y data/ampliado/ y los sube al namespace
+uv run buscar.py "¿Se puede desplegar un viernes?"   # --modo semantico|lexico, --categoria datos
+uv run evaluate.py            # Recall@5 y Precision@5 de los tres modos; --detalle por pregunta
+```
+
+`ingest_pinecone.py` también crea el índice si falta, así que alcanza con correrlo a él. Indexar
+los 48 fragmentos cuesta menos de un centavo de dólar en embeddings.
+
+### Cómo funciona
+
+| Paso | Dónde | Qué hace |
+|---|---|---|
+| 1. Índice | `hybrid_rag/infra.py` · `ensure_index` | Si `INDEX_NAME` no está en `pc.list_indexes()`, lo crea con `ServerlessSpec(cloud, region)`, métrica coseno y la dimensión del modelo de embeddings, y espera a que esté listo. Si ya existe con otra dimensión u otra métrica, corta con `IndexConfigError` en lugar de mezclar vectores incompatibles |
+| 2. Carga | `hybrid_rag/ingest.py` · `load_corpus` | Lee los `.md` y `.txt` de cada carpeta de `HYBRID_DATA_DIRS` con el mismo `load_documents` de la Pre-entrega 3. El nombre del archivo identifica a la fuente, así que dos archivos con el mismo nombre se rechazan |
+| 3. Chunking | `build_chunks` | Reutiliza `split_documents`: primero por sección de Markdown y, si una sección supera `HYBRID_CHUNK_SIZE` (500 tokens de `tiktoken`, el tokenizer del modelo), con `RecursiveCharacterTextSplitter` y 50 tokens de solapamiento |
+| 4. Metadatos | `chunk_metadata` | Cada fragmento lleva `chunk_id`, `fuente`, `titulo`, `seccion`, `fragmento`, `categoria`, `etiquetas` y `tokens`. La categoría y las etiquetas salen de `data/catalogo.json`, validado con Pydantic: un documento sin catálogo no se indexa. El **texto original va en la metadata** (`text`), así la búsqueda devuelve el contenido sin consultar otra base |
+| 5. Ingesta incremental | `sync_namespace` | Compara un hash del texto, la metadata y el modelo de cada fragmento con el guardado en Pinecone. Vectoriza y sube solo los nuevos o cambiados, en lotes de 100, y borra los que ya no existen. Verifica la dimensión de los vectores antes de subirlos |
+| 6. Recuperación híbrida | `hybrid_rag/system.py` · `RAGSystem` | Un `EnsembleRetriever` con dos buscadores: el `PineconeVectorStore` de LangChain (semántico) y un `BM25Retriever` (léxico). Cada uno aporta 10 candidatos y se fusionan con Reciprocal Rank Fusion (pesos 0,5 y 0,5), sin duplicados por `chunk_id`. Devuelve los 5 primeros |
+| 7. Evaluación | `hybrid_rag/evaluation.py` · `evaluate.py` | Corre las 18 preguntas de `evaluacion/golden_set.json` en los tres modos y calcula Recall@5, Precision@5 y MRR |
+
+El corpus de BM25 se arma con los fragmentos que **están en Pinecone** (se listan los IDs del
+namespace y se traen con `fetch`), no con los archivos locales. Así los dos buscadores ven siempre
+el mismo contenido, y `buscar.py` y `evaluate.py` funcionan aunque la máquina no tenga `data/`.
+
+### Salida de ejemplo
+
+Creación del índice e ingesta, dos veces seguidas:
+
+```text
+$ uv run init_index.py
+INFO hybrid_rag.infra: Creando el índice serverless nimbus-docs (aws/us-east-1, dim 1536)
+Índice nimbus-docs creado: serverless aws/us-east-1, dimensión 1536, métrica cosine
+$ uv run ingest_pinecone.py
+Índice nimbus-docs, namespace docs-nimbus: 48 fragmentos (48 subidos, 0 sin cambios, 0 borrados)
+Vectores en el namespace: 48
+$ uv run ingest_pinecone.py
+Índice nimbus-docs, namespace docs-nimbus: 48 fragmentos (0 subidos, 48 sin cambios, 0 borrados)
+Vectores en el namespace: 48
+```
+
+Búsqueda híbrida de un código exacto:
+
+```text
+$ uv run buscar.py "SECRET-DETECTED"
+Top 5 (hibrido) para: SECRET-DETECTED
+
+1. secretos.md#002  [seguridad]  Escaneo de repositorios
+   ## Escaneo de repositorios Todos los repositorios pasan por un escáner de secretos en cada push. Si detecta una clave con formato conocido, por ejemplo una que ...
+2. secretos.md#001  [seguridad]  Rotación
+   ...
+```
+
+Filtro por metadatos: con `--categoria datos`, Pinecone filtra con `{"categoria": {"$eq": "datos"}}`
+y BM25 busca solo entre los fragmentos de esa categoría:
+
+```text
+$ uv run buscar.py "¿Qué pasa si se llena la memoria?" --categoria datos
+1. cache.md#003  [datos]  Memoria y desalojo
+2. colas-y-eventos.md#001  [datos]  Reintentos y cola de mensajes muertos
+3. cache.md#002  [datos]  Invalidación
+...
+```
+
+### Evaluación
+
+`evaluacion/golden_set.json` tiene 18 pares `{"pregunta", "documento_id_esperado"}`:
+
+- 10 preguntas comunes;
+- 4 con identificadores exactos (`SECRET-DETECTED`, `nimbus queue redrive`, `lock_timeout`,
+  `403 SignatureExpired`), donde la coincidencia literal debería ayudar;
+- 4 parafraseadas, sin las palabras del documento ("¿cómo evito cobrar dos veces lo mismo si un
+  aviso me llega repetido?" para la sección de idempotencia), donde debería ayudar la semántica.
+
+Las 8 últimas se escribieron antes de correrlas, sin elegir las que daban mejor resultado.
+
+Un fragmento recuperado cuenta como **útil** si viene del documento esperado:
+
+- **Recall@5**: 1 si el documento esperado aparece entre los 5 recuperados, 0 si no.
+- **Precision@5**: fragmentos del documento esperado entre los 5 recuperados, dividido 5.
+- **MRR**: 1 / posición del primer fragmento útil. Mide si lo correcto aparece arriba, que es lo
+  que más pesa cuando el contexto va a un LLM.
+
+```text
+$ uv run evaluate.py
+Golden set: 18 preguntas · 48 fragmentos indexados · k=5 · peso semántico 0.5
+
+modo        Recall@5  Precision@5    MRR  P@k máx.
+--------------------------------------------------
+hibrido         1.00         0.40   1.00      0.80
+semantico       1.00         0.46   0.97      0.80
+lexico          1.00         0.40   0.91      0.80
+
+P@k máx.: la Precision@k más alta posible, porque un documento con menos de k fragmentos no puede llenar el top-k.
+```
+
+Lectura de los resultados:
+
+- **Recall@5 es 1,00 en los tres modos**: en las 18 preguntas el documento correcto aparece en
+  el top 5. Con 12 documentos esta métrica discrimina poco.
+- **El modo híbrido es el único que pone un fragmento correcto primero en las 18 preguntas**
+  (MRR 1,00). La búsqueda semántica falla el primer puesto en una pregunta parafraseada: para
+  "¿cómo evito cobrar dos veces…?" pone primero observabilidad. BM25 lo falla en tres, entre
+  ellas "¿cuántos días se conservan los backups?", donde puntúa más alto a secretos. La fusión
+  corrige esos casos porque un fragmento bien ubicado en las dos listas sube.
+- **La precisión del híbrido (0,40) es menor que la del semántico (0,46).** RRF intercala las
+  colas de las dos listas, y lo que cada buscador trae en los puestos 3 a 5 suele ser de otros
+  documentos. Es el costo de ganar el primer puesto en todas las preguntas.
+- **El techo de Precision@5 es 0,80**: cada documento tiene 4 secciones y por eso 4 fragmentos,
+  así que ninguno puede llenar los 5 puestos.
+
+Probé otros pesos sobre el mismo golden set. Con 0,3 para la semántica, el MRR baja a 0,94; con
+0,7, la precisión sube a 0,42 y el MRR queda en 1,00. Dejé 0,5: una diferencia de 0,02 en 18
+preguntas no alcanza para elegir, y ajustar el peso con las mismas preguntas que se usan para
+medir lo sobreajustaría.
+
+### Decisiones de diseño
+
+**Embeddings de OpenAI y dimensión validada.** `text-embedding-3-small` (1536 dimensiones) es el
+modelo que sugiere la consigna. La dimensión del índice sale del modelo configurado, no de un
+número aparte. Hay tres controles contra el desajuste de dimensiones: al crear o abrir el índice,
+al subir vectores y al consultar.
+
+**Fragmentos por sección.** La consigna sugiere fragmentos de 500 a 800 tokens. Acá el límite es
+500, pero cada sección de estos documentos mide entre 56 y 152 tokens y es una idea completa (por
+ejemplo, "Reintentos y cola de mensajes muertos"). Juntar secciones distintas para llegar a 500
+mezclaría temas en un mismo vector. Con documentos más largos, el `RecursiveCharacterTextSplitter`
+corta las secciones que pasen de 500.
+
+**Metadatos con esquema fijo.** Las claves de metadata son siempre las mismas (`ChunkMetadata`,
+un `TypedDict`) y la categoría sale de un catálogo validado. Así se evita el "schema drift": que
+un proceso guarde `categoria` y otro `category`, y los filtros dejen de encontrar documentos.
+Pinecone rechaza valores nulos, por eso la sección solo se guarda cuando existe. Además, guarda
+todos los números como decimales: `fragmento` vuelve como `3.0` y se convierte a entero al leer.
+
+**Namespace por corpus.** Los vectores van al namespace `docs-nimbus`. Otro corpus o entorno
+(por ejemplo, `staging`) puede compartir el índice sin mezclar resultados, cambiando solo
+`PINECONE_NAMESPACE`.
+
+**Ingesta idempotente e incremental.** Los IDs son deterministas (`cache.md#003`), así que volver
+a subir un fragmento lo reemplaza en lugar de duplicarlo. El hash por fragmento hace que una
+segunda ingesta no gaste embeddings, y los fragmentos de documentos borrados se eliminan.
+
+**Reintentos donde sirven.** Las llamadas a Pinecone (upsert, fetch y delete) reintentan con
+backoff exponencial ante errores temporales: 5xx, 429 y cortes de conexión. Un 400 no se reintenta,
+porque volvería a fallar igual. Los embeddings usan los reintentos del cliente de OpenAI.
+
+**BM25 para español.** El `BM25Retriever` por defecto separa por espacios, así que "Redis," y
+"redis" serían palabras distintas. `bm25_tokens` pasa a minúsculas, saca tildes y stopwords, y
+guarda los códigos compuestos enteros y por partes: `DB-REPLICA-LAG` encuentra tanto la consulta
+exacta como "réplica".
+
+**Credenciales.** `PINECONE_API_KEY` y `OPENAI_API_KEY` se leen del `.env` como `SecretStr` y no
+aparecen en `repr` ni en los errores (`test_keys_are_hidden_when_printed`). Si falta alguna, los
+scripts terminan con un mensaje que dice cuál, antes de llamar a cualquier API.
+
+**Pre-entrega 3 intacta.** Los 8 documentos nuevos están en `data/ampliado/` porque la Pre-entrega
+3 lee solo el primer nivel de `data/`. Con los 12 documentos, su umbral de relevancia (0,45),
+calibrado para 4, dejaba pasar fragmentos de otros temas. Así sigue indexando sus 4 documentos y
+su salida de ejemplo no cambia.
+
+`langchain-community`, de donde sale `BM25Retriever`, avisa que dejará de mantenerse. La consigna
+pide ese recuperador, así que se usa, y el aviso queda visible en los tests en lugar de silenciarlo.
+
+### Pruebas
+
+`tests/test_hybrid_*.py` (68 tests) corren sin red. Usan un Pinecone falso que pagina IDs, cuenta
+lotes y puede fallar a pedido, y un `InMemoryVectorStore` con embeddings de palabras clave en el
+lugar de Pinecone. Cubren:
+
+- la creación del índice serverless, la espera hasta que está listo, y el rechazo de un índice
+  existente con otra dimensión o métrica;
+- los lotes de 100, el reintento de un error 503 y que un 400 no se reintenta;
+- la metadata de cada fragmento, el catálogo obligatorio y los nombres de archivo repetidos;
+- la ingesta incremental: la primera sube todo, la segunda no vectoriza nada, un cambio
+  revectoriza solo ese fragmento y un documento borrado se elimina del índice;
+- que vectores de otra dimensión nunca se suben;
+- `RAGSystem`: top-k sin duplicados, que el híbrido es la unión de los dos buscadores, el filtro
+  por categoría en ambos y los pesos;
+- el tokenizador de BM25;
+- Recall@k, Precision@k y MRR con valores calculados a mano, y que el golden set del repo apunta
+  a documentos que existen;
+- la configuración: nombres de índice válidos, claves ocultas y vacías, y `HYBRID_FETCH_K` ≥
+  `HYBRID_TOP_K`.
